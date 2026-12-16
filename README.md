@@ -12,7 +12,7 @@
 
 ## 使用
 
-打开 [在线页面](https://banls.github.io/hf-download-command-builder/)；也可以下载 `index.html` 后直接用浏览器打开。
+打开 [在线页面](https://banls.github.io/hf-download-command-builder/) 使用。如需本地运行，请通过本地 HTTP 或 HTTPS 服务打开 `index.html`，避免 `file://` 环境可能遇到的跨域限制。
 
 粘贴仓库主页链接，勾选文件或目录，确认本地目录名和命令行类型，然后复制命令到终端执行。
 
