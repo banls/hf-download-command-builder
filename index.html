@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Hugging Face 下载命令生成器</title>
+  <style>
+    :root {
+      --ink: #17211f;
+      --muted: #687570;
+      --line: #e2e8e4;
+      --paper: #f4f7f3;
+      --panel: #fff;
+      --green: #18795c;
+      --green-dark: #105c46;
+      --mint: #e7f5ed;
+      --amber: #fff4d7;
+      --red: #a83e36;
+      --shadow: 0 16px 50px rgba(35, 64, 51, .08);
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(ellipse at 85% 0%, #e3f1e5 0, transparent 34rem), var(--paper);
+      min-height: 100vh;
+    }
+    .wrap { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 48px 0 56px; }
+    header { margin-bottom: 28px; }
+    .eyebrow { color: var(--green); font-size: 12px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    h1 { margin: 8px 0 9px; font-size: clamp(28px, 5vw, 42px); letter-spacing: -.04em; line-height: 1.1; }
+    .intro { max-width: 690px; color: var(--muted); line-height: 1.65; margin: 0; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+    .setup { padding: 22px; }
+    .fields { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(220px, .48fr) auto; align-items: end; gap: 14px; }
+    label.field { display: block; min-width: 0; }
+    .field-title { display: block; color: #3a4943; font-size: 13px; font-weight: 750; margin: 0 0 7px; }
+    input[type="url"], input[type="text"], input[type="search"] {
+      width: 100%; min-width: 0; height: 44px; border: 1px solid #d5dfd9; border-radius: 10px;
+      background: #fff; color: var(--ink); font: inherit; font-size: 14px; padding: 0 12px; outline: none;
+    }
+    input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(24, 121, 92, .12); }
+    .hint { display: block; color: #819089; font-size: 11px; margin-top: 6px; }
+    button {
+      border: 0; border-radius: 10px; min-height: 42px; padding: 0 15px; cursor: pointer;
+      font: inherit; font-size: 13px; font-weight: 750; transition: .15s ease;
+    }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    .primary { color: white; background: var(--green); box-shadow: 0 5px 12px rgba(24,121,92,.16); }
+    .primary:not(:disabled):hover { background: var(--green-dark); transform: translateY(-1px); }
+    .secondary { color: #314039; background: #edf2ee; }
+    .secondary:not(:disabled):hover { background: #e1eae3; }
+    .link-button { padding: 0; min-height: 0; background: transparent; color: var(--green); font-size: 12px; }
+    .notice { display: none; margin-top: 14px; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+    .notice.show { display: block; }
+    .notice.error { background: #fff0ee; color: var(--red); }
+    .notice.info { background: var(--mint); color: var(--green-dark); }
+    .notice.warn { background: var(--amber); color: #76581b; }
+    .workspace { margin-top: 18px; overflow: hidden; }
+    .repo-bar { min-height: 59px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 13px 18px; }
+    .repo-name { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+    .repo-meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .toolbar input[type="search"] { height: 36px; width: min(240px, 45vw); margin-left: auto; font-size: 12px; }
+    .tool-btn { min-height: 34px; padding: 0 11px; font-size: 12px; }
+    .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: #f5f8f5; }
+    .segmented button { min-height: 28px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; }
+    .segmented button.active { background: white; color: var(--green-dark); box-shadow: 0 1px 4px #1c34251a; }
+    .file-area { max-height: 480px; min-height: 200px; overflow: auto; padding: 9px 14px 13px; }
+    .empty { display: grid; min-height: 175px; place-items: center; text-align: center; color: #87938d; font-size: 13px; line-height: 1.65; }
+    .empty strong { display: block; margin-bottom: 5px; color: #58665f; font-size: 14px; }
+    .tree-root { list-style: none; padding: 0; margin: 0; }
+    .tree-children { list-style: none; margin: 0 0 0 15px; padding: 0 0 0 13px; border-left: 1px solid #e6ece8; }
+    .tree-row, .flat-row { min-height: 36px; display: flex; align-items: center; gap: 9px; border-radius: 7px; padding: 4px 8px; }
+    .tree-row:hover, .flat-row:hover { background: #f5f8f5; }
+    .tree-row input, .flat-row input { accent-color: var(--green); width: 15px; height: 15px; flex: 0 0 auto; margin: 0; cursor: pointer; }
+    .tree-row.folder { font-weight: 700; }
+    .caret { display: inline-grid; width: 15px; color: #87938d; cursor: pointer; font-size: 11px; user-select: none; }
+    .caret.hidden { visibility: hidden; }
+    .file-icon { width: 15px; text-align: center; color: #85928b; font-size: 12px; }
+    .filename { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+    .file-size { margin-left: auto; flex: 0 0 auto; color: #84918a; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .flat-list { display: grid; gap: 2px; }
+    .flat-path { color: #748078; font-size: 11px; }
+    .selection-bar { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 11px 18px; color: var(--muted); font-size: 12px; }
+    .selection-bar strong { color: var(--ink); }
+    .command-panel { margin-top: 18px; padding: 19px 20px; }
+    .command-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    h2 { font-size: 15px; margin: 0; }
+    .shell-select { height: 30px; border: 1px solid #dce5df; border-radius: 7px; padding: 0 8px; background: #fff; color: #53625a; font: inherit; font-size: 11px; font-weight: 700; }
+    .command {
+      min-height: 80px; width: 100%; resize: vertical; padding: 12px 13px; border: 1px solid #dce5df;
+      border-radius: 10px; background: #f7f9f7; color: #26362e; font: 12px/1.6 Consolas, "Cascadia Code", monospace;
+    }
+    .command-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+    .command-note { color: #829087; font-size: 11px; }
+    footer { padding: 16px 2px 0; color: #84918a; font-size: 11px; line-height: 1.6; }
+    @media (max-width: 760px) {
+      .wrap { width: min(100% - 22px, 620px); padding-top: 30px; }
+      .fields { grid-template-columns: 1fr; }
+      .fields > button { width: 100%; }
+      .setup { padding: 16px; }
+      .repo-bar { align-items: flex-start; }
+      .toolbar { gap: 7px; padding: 11px; }
+      .toolbar input[type="search"] { order: 5; width: 100%; margin-left: 0; }
+      .file-area { max-height: 420px; padding: 8px; }
+      .command-panel { padding: 15px; }
+      .selection-bar { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="eyebrow">HF REPO TOOL</div>
+      <h1>下载命令生成器</h1>
+      <p class="intro">粘贴 Hugging Face 仓库链接，浏览目录和文件，勾选要下载的内容，然后复制生成的 <code>uvx hf download</code> 命令。</p>
+    </header>
+
+    <section class="panel setup" aria-label="仓库设置">
+      <div class="fields">
+        <label class="field">
+          <span class="field-title">Hugging Face 仓库链接</span>
+          <input id="repo-url" type="url" spellcheck="false" value="https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/" placeholder="https://huggingface.co/组织名/仓库名">
+          <span class="hint">支持模型仓库，也支持 /datasets/ 和 /spaces/ 链接</span>
+        </label>
+        <label class="field">
+          <span class="field-title">下载目录（local-dir）</span>
+          <input id="local-dir" type="text" spellcheck="false" value="Qwen4_35B_A3B_Cyber_GGUF" placeholder="例如 .\models\my_model">
+          <span class="hint">自动目录名会将 - 和 Windows 禁用字符转成 _，并避开系统保留名</span>
+        </label>
+        <button id="parse-btn" class="primary" type="button">解析仓库</button>
+      </div>
+      <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="browser-panel" class="panel workspace" aria-label="仓库文件" hidden>
+      <div class="repo-bar">
+        <div>
+          <div id="repo-name" class="repo-name"></div>
+          <div id="repo-meta" class="repo-meta"></div>
+        </div>
+        <button id="open-repo" class="link-button" type="button">打开仓库 ↗</button>
+      </div>
+      <div class="toolbar">
+        <button id="select-all" class="secondary tool-btn" type="button">全选文件</button>
+        <button id="clear-selection" class="secondary tool-btn" type="button">清空</button>
+        <span class="segmented" role="group" aria-label="文件显示方式">
+          <button id="tree-mode" class="active" type="button">目录树</button>
+          <button id="flat-mode" type="button">平铺</button>
+        </span>
+        <input id="search" type="search" placeholder="筛选文件名或路径…" aria-label="筛选文件">
+      </div>
+      <div id="file-area" class="file-area">
+        <div class="empty"><div><strong>正在准备文件列表</strong>仓库文件会显示在这里</div></div>
+      </div>
+      <div class="selection-bar">
+        <span>已选 <strong id="selected-count">0</strong> 个文件</span>
+        <span>所选大小 <strong id="selected-size">—</strong></span>
+      </div>
+    </section>
+
+    <section class="panel command-panel" aria-label="生成命令">
+      <div class="command-head">
+        <h2>生成的命令</h2>
+        <label><span class="field-title" style="display:inline;margin-right:6px">终端格式</span><select id="shell-select" class="shell-select"><option value="cmd">Windows CMD</option><option value="powershell">PowerShell</option></select></label>
+      </div>
+      <textarea id="command" class="command" readonly spellcheck="false" placeholder="解析仓库并勾选文件后，命令会显示在这里"></textarea>
+      <div class="command-actions">
+        <span class="command-note">复制后粘贴到所选终端执行；文件名会按所选项逐个传入。</span>
+        <button id="copy-btn" class="primary" type="button" disabled>复制命令</button>
+      </div>
+    </section>
+    <footer>文件列表通过 Hugging Face 的公开仓库 API 获取。私有或受限仓库需要认证；此页面不会要求或保存访问令牌。</footer>
+  </main>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const repoInput = $('repo-url');
+      const dirInput = $('local-dir');
+      const parseButton = $('parse-btn');
+      const notice = $('notice');
+      const browserPanel = $('browser-panel');
+      const fileArea = $('file-area');
+      const commandBox = $('command');
+      const copyButton = $('copy-btn');
+      let files = [];
+      let currentRepo = null;
+      let previousAutoDir = dirInput.value;
+      let displayMode = 'tree';
+      let activeController = null;
+
+      function setNotice(message, type = 'info') {
+        notice.textContent = message;
+        notice.className = `notice show ${type}`;
+      }
+
+      function clearNotice() {
+        notice.textContent = '';
+        notice.className = 'notice';
+      }
+
+      function parseRepoUrl(raw) {
+        let url;
+        try { url = new URL(raw.trim()); }
+        catch { throw new Error('请输入有效的 Hugging Face 仓库链接。'); }
+        if (!['huggingface.co', 'www.huggingface.co'].includes(url.hostname.toLowerCase())) {
+          throw new Error('链接域名应为 huggingface.co。');
+        }
+        const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+        let type = 'models';
+        if (parts[0] === 'datasets' || parts[0] === 'spaces') type = parts.shift();
+        else if (parts[0] === 'models') parts.shift();
+        if (parts.length < 2) throw new Error('链接需要包含组织名和仓库名。');
+        const repoId = `${parts[0]}/${parts[1]}`;
+        let revision = 'main';
+        const markerIndex = parts.findIndex((p) => p === 'tree' || p === 'blob');
+        if (markerIndex >= 0 && parts[markerIndex + 1]) revision = parts[markerIndex + 1];
+        return { type, repoId, revision, url: `https://huggingface.co/${type === 'models' ? '' : `${type}/`}${repoId}` };
+      }
+
+      function quotePowerShell(value) {
+        return `'${String(value).replaceAll("'", "''")}'`;
+      }
+
+      function quoteCommandArg(value) {
+        const text = String(value);
+        if ($('shell-select').value === 'powershell') return quotePowerShell(text);
+        return `"${text.replaceAll('"', '\\"')}"`;
+      }
+
+      function windowsSafeDirName(name) {
+        let value = String(name)
+          .replace(/-/g, '_')
+          .replace(/[<>:"\/\\|?*\u0000-\u001f]/g, '_')
+          .trim()
+          .replace(/[. ]+$/g, '_');
+        if (!value) value = 'hf_download';
+        if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(value)) value = `_${value}`;
+        const chars = Array.from(value);
+        while (chars.join('').length > 120) chars.pop();
+        value = chars.join('').replace(/[. ]+$/g, '_');
+        return value || 'hf_download';
+      }
+
+      function formatSize(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return '大小未知';
+        if (bytes === 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        return `${(bytes / (1024 ** unit)).toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+      }
+
+      function normaliseFiles(payload) {
+        const siblings = Array.isArray(payload) ? payload : payload?.siblings;
+        if (!Array.isArray(siblings)) throw new Error(payload?.error || 'API 没有返回文件列表。');
+        return siblings
+          .map((item) => {
+            const path = item.rfilename || item.path;
+            const size = Number.isFinite(item.size) ? item.size : Number.isFinite(item.lfs?.size) ? item.lfs.size : null;
+            return path ? { path: String(path), size } : null;
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.path.localeCompare(b.path, 'zh-CN', { numeric: true }));
+      }
+
+      function makeTree(list) {
+        const root = { name: '', path: '', folders: new Map(), files: [] };
+        for (const file of list) {
+          const parts = file.path.split('/').filter(Boolean);
+          let node = root;
+          let current = '';
+          for (const part of parts.slice(0, -1)) {
+            current = current ? `${current}/${part}` : part;
+            if (!node.folders.has(part)) node.folders.set(part, { name: part, path: current, folders: new Map(), files: [] });
+            node = node.folders.get(part);
+          }
+          node.files.push(file);
+        }
+        return root;
+      }
+
+      function descendants(node) {
+        const out = [...node.files];
+        for (const folder of node.folders.values()) out.push(...descendants(folder));
+        return out;
+      }
+
+      function renderTreeNode(node, parent, depth = 0) {
+        const folderFiles = descendants(node);
+        const li = document.createElement('li');
+        const row = document.createElement('div');
+        row.className = 'tree-row folder';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.setAttribute('aria-label', `选择目录 ${node.path}`);
+        checkbox.addEventListener('change', () => {
+          for (const file of folderFiles) file.selected = checkbox.checked;
+          renderFiles();
+        });
+        const caret = document.createElement('span');
+        caret.className = 'caret';
+        caret.textContent = '▾';
+        caret.setAttribute('role', 'button');
+        caret.setAttribute('aria-label', `折叠或展开 ${node.name}`);
+        const children = document.createElement('ul');
+        children.className = 'tree-children';
+        caret.addEventListener('click', () => {
+          const hidden = children.hidden;
+          children.hidden = !hidden;
+          caret.textContent = hidden ? '▾' : '▸';
+        });
+        const icon = document.createElement('span');
+        icon.className = 'file-icon';
+        icon.textContent = '▰';
+        const name = document.createElement('span');
+        name.className = 'filename';
+        name.textContent = node.name;
+        const count = document.createElement('span');
+        count.className = 'file-size';
+        count.textContent = `${folderFiles.length} ${folderFiles.length === 1 ? '文件' : '文件'}`;
+        row.append(checkbox, caret, icon, name, count);
+        li.append(row, children);
+
+        for (const folder of [...node.folders.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }))) {
+          renderTreeNode(folder, children, depth + 1);
+        }
+        for (const file of node.files) {
+          const fileLi = document.createElement('li');
+          const fileRow = document.createElement('div');
+          fileRow.className = 'tree-row';
+          const fileCheck = document.createElement('input');
+          fileCheck.type = 'checkbox';
+          fileCheck.checked = !!file.selected;
+          fileCheck.setAttribute('aria-label', `选择文件 ${file.path}`);
+          fileCheck.addEventListener('change', () => { file.selected = fileCheck.checked; renderFiles(); });
+          const hiddenCaret = document.createElement('span');
+          hiddenCaret.className = 'caret hidden';
+          const fileIcon = document.createElement('span');
+          fileIcon.className = 'file-icon';
+          fileIcon.textContent = '◇';
+          const fileName = document.createElement('span');
+          fileName.className = 'filename';
+          fileName.textContent = file.path.split('/').pop();
+          fileName.title = file.path;
+          const size = document.createElement('span');
+          size.className = 'file-size';
+          size.textContent = formatSize(file.size);
+          fileRow.append(fileCheck, hiddenCaret, fileIcon, fileName, size);
+          fileLi.append(fileRow);
+          children.append(fileLi);
+        }
+
+        const updateFolderCheck = () => {
+          const selected = folderFiles.filter((f) => f.selected).length;
+          checkbox.checked = folderFiles.length > 0 && selected === folderFiles.length;
+          checkbox.indeterminate = selected > 0 && selected < folderFiles.length;
+        };
+        li.updateFolderCheck = updateFolderCheck;
+        parent.append(li);
+      }
+
+      function updateTreeFolderChecks() {
+        fileArea.querySelectorAll('li').forEach((li) => li.updateFolderCheck?.());
+      }
+
+      function renderFlat(list) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flat-list';
+        for (const file of list) {
+          const row = document.createElement('label');
+          row.className = 'flat-row';
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          check.checked = !!file.selected;
+          check.addEventListener('change', () => { file.selected = check.checked; refreshSummary(); });
+          const name = document.createElement('span');
+          name.className = 'filename';
+          name.textContent = file.path.split('/').pop();
+          const path = document.createElement('span');
+          path.className = 'flat-path';
+          path.textContent = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : '/';
+          const size = document.createElement('span');
+          size.className = 'file-size';
+          size.textContent = formatSize(file.size);
+          row.append(check, name, path, size);
+          wrapper.append(row);
+        }
+        return wrapper;
+      }
+
+      function visibleFiles() {
+        const query = $('search').value.trim().toLocaleLowerCase();
+        return query ? files.filter((file) => file.path.toLocaleLowerCase().includes(query)) : files;
+      }
+
+      function renderFiles() {
+        fileArea.replaceChildren();
+        const visible = visibleFiles();
+        if (!files.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.innerHTML = '<div><strong>这个仓库没有可列出的文件</strong>请确认链接和仓库访问权限</div>';
+          fileArea.append(empty);
+          refreshSummary();
+          return;
+        }
+        if (!visible.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.innerHTML = '<div><strong>没有匹配的文件</strong>试试其他筛选词</div>';
+          fileArea.append(empty);
+        } else if (displayMode === 'flat') {
+          fileArea.append(renderFlat(visible));
+        } else {
+          const tree = makeTree(visible);
+          const root = document.createElement('ul');
+          root.className = 'tree-root';
+          for (const folder of [...tree.folders.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN', { numeric: true }))) renderTreeNode(folder, root);
+          for (const file of tree.files) {
+            const top = document.createElement('li');
+            const row = document.createElement('label');
+            row.className = 'tree-row';
+            const check = document.createElement('input');
+            check.type = 'checkbox'; check.checked = !!file.selected;
+            check.addEventListener('change', () => { file.selected = check.checked; renderFiles(); });
+            const caret = document.createElement('span'); caret.className = 'caret hidden';
+            const icon = document.createElement('span'); icon.className = 'file-icon'; icon.textContent = '◇';
+            const name = document.createElement('span'); name.className = 'filename'; name.textContent = file.path;
+            const size = document.createElement('span'); size.className = 'file-size'; size.textContent = formatSize(file.size);
+            row.append(check, caret, icon, name, size); top.append(row); root.append(top);
+          }
+          fileArea.append(root);
+          updateTreeFolderChecks();
+        }
+        refreshSummary();
+      }
+
+      function refreshSummary() {
+        const selected = files.filter((file) => file.selected);
+        $('selected-count').textContent = String(selected.length);
+        const total = selected.reduce((sum, file) => sum + (Number.isFinite(file.size) ? file.size : 0), 0);
+        $('selected-size').textContent = selected.some((file) => file.size !== null) ? formatSize(total) : '大小未知';
+        if (!selected.length || !currentRepo) {
+          commandBox.value = '';
+          copyButton.disabled = true;
+          return;
+        }
+        const args = [currentRepo.repoId, ...selected.map((file) => file.path)];
+        const localDirOption = $('shell-select').value === 'powershell' ? quotePowerShell('--local-dir') : '--local-dir';
+        commandBox.value = `uvx hf download ${[...args.map(quoteCommandArg), localDirOption, quoteCommandArg(dirInput.value.trim())].join(' ')}`;
+        copyButton.disabled = !dirInput.value.trim();
+      }
+
+      function folderCount(paths) {
+        const dirs = new Set();
+        for (const path of paths) {
+          const parts = path.split('/');
+          for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+        }
+        return dirs.size;
+      }
+
+      async function loadRepo() {
+        clearNotice();
+        let parsed;
+        try { parsed = parseRepoUrl(repoInput.value); }
+        catch (error) { setNotice(error.message, 'error'); return; }
+
+        if (activeController) activeController.abort();
+        const controller = new AbortController();
+        activeController = controller;
+        parseButton.disabled = true;
+        parseButton.textContent = '正在解析…';
+        browserPanel.hidden = false;
+        fileArea.innerHTML = '<div class="empty"><div><strong>正在读取仓库</strong>正在从 Hugging Face 获取文件列表…</div></div>';
+        files = [];
+        currentRepo = parsed;
+        $('repo-name').textContent = `${parsed.type === 'models' ? '模型' : parsed.type === 'datasets' ? '数据集' : 'Space'} · ${parsed.repoId}`;
+        $('repo-meta').textContent = `revision: ${parsed.revision}`;
+        $('open-repo').onclick = () => window.open(parsed.url, '_blank', 'noopener,noreferrer');
+        if (!dirInput.value.trim() || dirInput.value.trim() === previousAutoDir) {
+          dirInput.value = windowsSafeDirName(parsed.repoId.split('/').pop());
+          previousAutoDir = dirInput.value;
+        }
+        refreshSummary();
+
+        const apiType = parsed.type === 'models' ? 'models' : parsed.type;
+        const apiUrl = `https://huggingface.co/api/${apiType}/${parsed.repoId.split('/').map(encodeURIComponent).join('/')}`
+          + `?revision=${encodeURIComponent(parsed.revision)}&blobs=true`;
+        try {
+          const response = await fetch(apiUrl, { signal: controller.signal, headers: { Accept: 'application/json' } });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            if (response.status === 401 || response.status === 403) throw new Error('仓库需要登录或访问授权。当前页面只解析公开仓库，不会收集访问令牌。');
+            if (response.status === 404) throw new Error('找不到仓库或 revision。请检查链接、仓库是否公开，以及分支名是否正确。');
+            throw new Error(payload.error || `Hugging Face API 返回 HTTP ${response.status}。`);
+          }
+          files = normaliseFiles(payload).map((file) => ({ ...file, selected: false }));
+          const dirs = folderCount(files.map((file) => file.path));
+          $('repo-meta').textContent = `${files.length} 个文件 · ${dirs} 个目录 · revision: ${parsed.revision}`;
+          renderFiles();
+          if (!files.length) setNotice('仓库读取成功，但没有返回文件。', 'warn');
+          else setNotice(`已解析 ${files.length} 个文件和 ${dirs} 个目录。`, 'info');
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          files = [];
+          currentRepo = null;
+          renderFiles();
+          setNotice(`${error.message} 如果浏览器报告跨域错误，可把页面放在 HTTPS 或 localhost 下打开后重试。`, 'error');
+        } finally {
+          if (activeController === controller) {
+            parseButton.disabled = false;
+            parseButton.textContent = '解析仓库';
+            activeController = null;
+          }
+        }
+      }
+
+      parseButton.addEventListener('click', loadRepo);
+      repoInput.addEventListener('keydown', (event) => { if (event.key === 'Enter') loadRepo(); });
+      dirInput.addEventListener('input', refreshSummary);
+      $('shell-select').addEventListener('change', refreshSummary);
+      $('search').addEventListener('input', renderFiles);
+      $('select-all').addEventListener('click', () => {
+        for (const file of visibleFiles()) file.selected = true;
+        renderFiles();
+      });
+      $('clear-selection').addEventListener('click', () => {
+        for (const file of files) file.selected = false;
+        renderFiles();
+      });
+      $('tree-mode').addEventListener('click', () => {
+        displayMode = 'tree'; $('tree-mode').classList.add('active'); $('flat-mode').classList.remove('active'); renderFiles();
+      });
+      $('flat-mode').addEventListener('click', () => {
+        displayMode = 'flat'; $('flat-mode').classList.add('active'); $('tree-mode').classList.remove('active'); renderFiles();
+      });
+      copyButton.addEventListener('click', async () => {
+        if (!commandBox.value) return;
+        try {
+          await navigator.clipboard.writeText(commandBox.value);
+        } catch {
+          commandBox.focus(); commandBox.select();
+          if (!document.execCommand('copy')) { setNotice('自动复制失败，请手动选中并复制命令。', 'warn'); return; }
+        }
+        const old = copyButton.textContent;
+        copyButton.textContent = '已复制';
+        setTimeout(() => { copyButton.textContent = old; }, 1400);
+      });
+
+      loadRepo();
+    })();
+  </script>
+</body>
+</html>
